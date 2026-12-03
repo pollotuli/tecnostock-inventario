@@ -2,7 +2,6 @@
 // index.php
 session_start();
 
-// Si ya inició sesión, redirigir directo al inventario
 if (isset($_SESSION['usuario_id'])) {
     header("Location: productos.php");
     exit();
@@ -19,12 +18,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($correo) || empty($clave)) {
         $error = "Por favor, completa todos los campos.";
     } else {
-        // Consulta segura mediante sentencia preparada
         $stmt = $pdo->prepare("SELECT id_usuario, nombre, clave, estado FROM usuarios WHERE correo = :correo LIMIT 1");
         $stmt->execute(['correo' => $correo]);
         $usuario = $stmt->fetch();
 
-        // Verificación con hash nativo y validación de estado activo
         if ($usuario && password_verify($clave, $usuario['clave'])) {
             if ($usuario['estado'] == 1) {
                 $_SESSION['usuario_id'] = $usuario['id_usuario'];
