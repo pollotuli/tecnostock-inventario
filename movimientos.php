@@ -12,11 +12,11 @@ require_once 'config/conexion.php';
 $mensaje_exito = '';
 $errores = [];
 
-
+// Obtener productos activos para el selector
 $stmtProd = $pdo->query("SELECT id_producto, codigo, nombre, stock_actual FROM productos WHERE estado = 1 ORDER BY nombre ASC");
 $productos_activos = $stmtProd->fetchAll();
 
-
+// Procesar registro de movimiento
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id_producto = $_POST['id_producto'] ?? '';
     $tipo        = $_POST['tipo'] ?? '';
@@ -33,9 +33,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (empty($errores)) {
+        // Consultar el producto actual
         $stmtP = $pdo->prepare("SELECT stock_actual, nombre FROM productos WHERE id_producto = :id FOR UPDATE");
         
         try {
+            // Usamos una transacción para asegurar consistencia atómica
             $pdo->beginTransaction();
 
             $stmtP->execute(['id' => $id_producto]);
@@ -44,14 +46,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$prod) {
                 throw new Exception("El producto seleccionado no existe.");
             }
+            
+            // Regla de Negocio 4: Una salida no puede dejar el stock bajo cero
             if ($tipo === 'SALIDA' && $prod['stock_actual'] < $cantidad) {
                 throw new Exception("Stock insuficiente. Hay {$prod['stock_actual']} unidad(es) disponible(s) de {$prod['nombre']}.");
             }
 
+            // Calcular nuevo stock
             $nuevo_stock = ($tipo === 'ENTRADA') 
                 ? $prod['stock_actual'] + $cantidad 
                 : $prod['stock_actual'] - $cantidad;
 
+            // 1. Insertar el movimiento (Trazabilidad)
             $sqlMov = "INSERT INTO movimientos (tipo, cantidad, observacion, id_producto, id_usuario) 
                        VALUES (:tipo, :cantidad, :observacion, :id_producto, :id_usuario)";
             $stmtMov = $pdo->prepare($sqlMov);
@@ -63,6 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'id_usuario'  => $id_usuario
             ]);
 
+            // 2. Actualizar el stock del producto
             $sqlUpd = "UPDATE productos SET stock_actual = :stock WHERE id_producto = :id";
             $stmtUpd = $pdo->prepare($sqlUpd);
             $stmtUpd->execute([
@@ -70,6 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'id'    => $id_producto
             ]);
 
+            // Confirmar transacción
             $pdo->commit();
             $mensaje_exito = "Movimiento de $tipo registrado exitosamente. Nuevo stock: $nuevo_stock.";
 
@@ -80,6 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// Consultar el historial de movimientos con JOINs para mostrar nombres
 $sqlHistorial = "SELECT m.*, p.codigo, p.nombre AS producto_nombre, u.nombre AS usuario_nombre
                  FROM movimientos m
                  INNER JOIN productos p ON m.id_producto = p.id_producto
@@ -91,6 +100,7 @@ require_once 'includes/header.php';
 ?>
 
 <div class="row mb-4">
+    <!-- Formulario de Registro de Movimiento -->
     <div class="col-md-5 mb-4">
         <div class="card shadow-sm border-0">
             <div class="card-header bg-white py-3">
@@ -152,6 +162,7 @@ require_once 'includes/header.php';
         </div>
     </div>
 
+    <!-- Historial de Movimientos -->
     <div class="col-md-7">
         <div class="card shadow-sm border-0">
             <div class="card-header bg-white py-3">
