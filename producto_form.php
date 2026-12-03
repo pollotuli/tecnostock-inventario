@@ -9,7 +9,6 @@ if (!isset($_SESSION['usuario_id'])) {
 
 require_once 'config/conexion.php';
 
-// Obtener categorías activas para el select
 $stmtCat = $pdo->query("SELECT id_categoria, nombre FROM categorias WHERE estado = 1 ORDER BY nombre ASC");
 $categorias = $stmtCat->fetchAll();
 
@@ -25,7 +24,6 @@ $stock_minimo = '0';
 $id_categoria = '';
 $errores      = [];
 
-// Si es edición, cargamos los datos existentes
 if ($es_edicion && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $stmt = $pdo->prepare("SELECT * FROM productos WHERE id_producto = :id");
     $stmt->execute(['id' => $id_producto]);
@@ -45,7 +43,6 @@ if ($es_edicion && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $id_categoria = $producto['id_categoria'];
 }
 
-// Procesar el formulario cuando se envía por POST
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $codigo       = trim($_POST['codigo'] ?? '');
     $nombre       = trim($_POST['nombre'] ?? '');
@@ -55,7 +52,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stock_minimo = trim($_POST['stock_minimo'] ?? '');
     $id_categoria = trim($_POST['id_categoria'] ?? '');
 
-    // Validaciones Backend (Reglas del Negocio)
     if (empty($codigo) || empty($nombre) || empty($precio) || $stock_actual === '' || $stock_minimo === '' || empty($id_categoria)) {
         $errores[] = "Todos los campos obligatorios deben ser completados.";
     }
@@ -72,7 +68,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errores[] = "El stock mínimo no puede ser negativo.";
     }
 
-    // Validar unicidad del código
     if ($es_edicion) {
         $stmtCheck = $pdo->prepare("SELECT id_producto FROM productos WHERE codigo = :codigo AND id_producto != :id");
         $stmtCheck->execute(['codigo' => $codigo, 'id' => $id_producto]);
@@ -85,7 +80,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errores[] = "El código ingresado ya está asignado a otro producto.";
     }
 
-    // Si no hay errores, guardar en BD con PDO
     if (empty($errores)) {
         if ($es_edicion) {
             $sql = "UPDATE productos 
